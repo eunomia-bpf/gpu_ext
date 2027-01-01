@@ -73,3 +73,15 @@ jobs:
 
       - name: Build kernel module
         run: make -C kernel-module/nvidia-module modules -j"$(nproc)" SYSSRC="${{ steps.kernel.outputs.syssrc }}"
+
+  artifact-verify:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Verify committed paper campaign summaries
+        run: |
+          python3 scripts/reanalyze.py --campaign all
+          python3 scripts/reanalyze_adaptive.py

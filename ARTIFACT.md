@@ -1,6 +1,6 @@
 # Artifact: results, sources, and reproduction
 
-This is the repository entry point, not a manuscript edit. Updated 2026-09-09.
+This is the repository entry point, not a manuscript edit. Updated 2026-12-31 (aligned to ASPLOS '27 camera-ready `docs/paper` @ `5df29694`, DOI `10.1145/3845814.3850045`; dated 2026-09-09/10 records preserved verbatim below).
 The artifact is intentionally more detailed than the paper: it retains all
 historical results, supplementary measurements, failed attempts and limitations.
 Newer measurements do not silently replace the paper's selected cohort.
@@ -66,15 +66,16 @@ does not edit the manuscript.
 
 ## Paper-to-evidence map
 
-The current manuscript entry is [main.tex](docs/paper/main.tex), which includes
-`tex-revision/`; the older `tex/` tree is historical. Labels below are stable
-source labels rather than page or figure numbers that change with layout.
+The current manuscript entry is [main.tex](docs/paper/main.tex) (pinned at ASPLOS '27
+camera-ready `5df29694`, *Safe and Programmable OS-Level GPU Resource Management with eBPF*),
+which includes `tex-revision/`; the older `tex/` tree is historical. Each row lists both
+the final ASPLOS '27 camera-ready Figure/Table number and its stable LaTeX label.
 These links locate evidence; they do not imply every GPU experiment has been
 rerun from a fresh checkout.
 
-| Paper item | Selected source / report | Important scope |
+| Paper item (ASPLOS '27) | Selected source / report | Important scope |
 | --- | --- | --- |
-| `fig:matched-ports` | [Seven-panel data](docs/paper/tex-revision/img/results-raw/revision/matched-policy-panels.json), [plot source](docs/paper/tex-revision/img/results-raw/revision/plot_port_panels.py) | The older [five-panel data](workloads/matched-ports/port-panels.json) is not the current figure. |
+| Fig. 14 / Table 2 (`fig:matched-ports`, `tab:published-policies`) | [Seven-panel data](docs/paper/tex-revision/img/results-raw/revision/matched-policy-panels.json), [plot source](docs/paper/tex-revision/img/results-raw/revision/plot_port_panels.py) | The older [five-panel data](workloads/matched-ports/port-panels.json) is not the current figure. |
 | MoE-Infinity | [Protected five-pair report](workloads/moe-infinity/results-paper-v3-protected-575.md), [workload](workloads/moe-infinity/README.md) | Figure uses mode medians; prose reductions use geometric means of within-pair TTFT ratios. |
 | Expert Buffering | [Section-VI comparison](workloads/expert-buffering-policy/section-vi/results-performance-575-20260903.md) | Current panel uses whole-expert demand loads; throughput is a different retained metric. |
 | FineMoE | [Performance report](workloads/finemoe/results-performance.md) | Figure baseline is all-positive speculative prefetch. Demand-only is also measured and must not be omitted when discussing all controls. |
@@ -83,20 +84,26 @@ rerun from a fresh checkout.
 | XSched | [Scheduling point data](workloads/gpreempt/figures/scheduling-comparison-2x2.points.json), [workload](workloads/xsched/README.md) | Paper's Level-1 metric is submission-to-first-block latency, not the supplemental Level-2 service p99. |
 | GPREEMPT | [Load study](workloads/gpreempt/results-load-study-575-20260903.md), [LC-knee study](workloads/gpreempt/results-lc-knee-575-20260903.md) | Identify arrival rates and continuous-load groups before comparing numbers. |
 | LMCache local-disk paragraph | [Write-budget report](workloads/lmcache-disk/results-575-gds-write-budget-20260907.md), [25 raw cells and paired analysis](workloads/lmcache-disk/raw/gds-write-budget-575-20260907-five-block-02/) | FIFO / native200 / bpf200 read p99: 323.707 / 123.141 / 118.097 ms. Scheduled-arrival storage latency, not vLLM TTFT. |
-| `fig:obs-overhead` (originally Table 1) | [Selected plot data](docs/paper/tex-revision/img/results-raw/revision/obs-with-array-data.json), [original 5090 campaign](workloads/llama.cpp/observability_overhead/revision-rq4/results-table1-warp-plt-575-06/README.md), [GPU-array extension](workloads/llama.cpp/observability_overhead/revision-rq4/results-onevalue-array-bootstrap-575-20260907/README.md) | Prefill token/s loss. Current 5.57% bar is the first five GPU-array pairs; the ten-pair extension is 5.40%. Both remain. |
-| `fig:all-kernels-priority` | [Current memory/scheduling observation CSV](docs/paper/tex-revision/img/results-raw/revision/memory-oversubscription-cells.csv), [notes](docs/paper/tex-revision/img/results-raw/revision/memory-composition-notes.md) | Do not substitute the earlier single-workload `fig13-fast` campaign for the current multi-kernel figure. |
-| `fig:clc-policies` | [CLC data and plots](docs/paper/img/results-raw/clc/) | Historical cluster-launch-control experiment. |
-| `fig:llama-expert-offload`, `fig:vllm-kv-offload` | [llama.cpp figure sources](docs/paper/img/results-raw/llama.cpp/), [vLLM figure sources](docs/paper/img/results-raw/vllm/) | Original case studies, not the new matched-policy ports. |
-| `fig:gnn-epoch`, `fig:faiss-perf` | [GNN source](workloads/pytorch/benchmark_gnn_uvm.py), [GNN selected plot](docs/paper/tex-revision/img/results-raw/revision/plot_gnn_compact.py), [FAISS workload](workloads/faiss/README.md) | Retain application-prefetch and allocation controls. |
-| `fig:two-tenant`, `fig:microbench` | [Co-location sources](docs/paper/img/results-raw/multi-tenant/), [runtime microbench sources](docs/paper/img/results-raw/runtime/) | Different workloads and denominators from policy-port figures. |
-| Safety and agent workflow | [Safety evidence](docs/experiment/revision-safety/), [agent materials](docs/eval/agent/README.md), [original transcript inventory](docs/experiment/revision-artifact-inventory.md) | Current prompt templates are not the missing original study transcripts. |
+| Fig. 15 (`fig:obs-overhead`, originally Table 1) | [Selected plot data](docs/paper/tex-revision/img/results-raw/revision/obs-with-array-data.json), [original 5090 campaign](workloads/llama.cpp/observability_overhead/revision-rq4/results-table1-warp-plt-575-06/README.md), [GPU-array extension](workloads/llama.cpp/observability_overhead/revision-rq4/results-onevalue-array-bootstrap-575-20260907/README.md) | Prefill token/s loss. Current 5.57% bar is the first five GPU-array pairs; the ten-pair extension is 5.40%. Both remain. |
+| Fig. 11 (`fig:all-kernels-priority`) | [Current memory/scheduling observation CSV](docs/paper/tex-revision/img/results-raw/revision/memory-oversubscription-cells.csv), [notes](docs/paper/tex-revision/img/results-raw/revision/memory-composition-notes.md) | Do not substitute the earlier single-workload `fig13-fast` campaign for the current multi-kernel figure. |
+| Fig. 6 (`fig:clc-policies`) | [CLC data and plots](docs/paper/img/results-raw/clc/) | Historical cluster-launch-control experiment. |
+| Fig. 7 (`fig:llama-expert-offload`), Fig. 8 (`fig:vllm-kv-offload`) | [llama.cpp figure sources](docs/paper/img/results-raw/llama.cpp/), [vLLM figure sources](docs/paper/img/results-raw/vllm/) | Original case studies, not the new matched-policy ports. |
+| Fig. 9 (`fig:gnn-epoch`), Fig. 10 (`fig:faiss-perf`) | [GNN source](workloads/pytorch/benchmark_gnn_uvm.py), [GNN selected plot](docs/paper/tex-revision/img/results-raw/revision/plot_gnn_compact.py), [FAISS workload](workloads/faiss/README.md) | Retain application-prefetch and allocation controls. |
+| Fig. 12 (`fig:two-tenant`), Fig. 13 (`fig:microbench`) | [Co-location sources](docs/paper/img/results-raw/multi-tenant/), [runtime microbench sources](docs/paper/img/results-raw/runtime/) | Different workloads and denominators from policy-port figures. |
+| Table 1, Appendix A / Table 3 (`tab:safety-rules`, `tab:appendix-simt-pairs`), safety & agent workflow | [Implementation & safety guide](docs/revision-safety-design.md), [safety evidence](docs/experiment/revision-safety/), [agent materials](docs/eval/agent/README.md), [original transcript inventory](docs/experiment/revision-artifact-inventory.md) | Appendix A links directly to `docs/revision-safety-design.md`. Current prompt templates are not the missing original study transcripts. |
 
 ## CPU-only reproduction
 
 For the paper-selected MoE and LMCache write-budget campaigns and the
 supplemental physical-reclaim and XSched Level-2 campaigns, the following
-standard-library-only command reads all 90 published cell summaries
-(15 + 25 + 15 + 15 + 20) and recomputes per-arm medians and within-block
+standard-library-only command checks the five configured campaigns (90 planned
+cells: 15 + 25 + 15 + 15 + 20) and recomputes per-arm medians and within-block
+statistics from all 70 committed cell summaries (the four committed campaigns
+`lm`, `xsched`, `storage`, `moe`; the supplemental 20-cell `xsched-route` raw
+`result.json` files were not committed to Git and are summarized in
+`workloads/xsched/raw/level2-native-route-20260910-082400/README.md`). Additionally,
+`python3 -B scripts/artifact/reanalyze_adaptive.py` audits all 25 committed cells
+(150 requests) of the supplemental MoE adaptive byte-governor campaign:
 comparisons:
 
 ```sh
@@ -190,6 +197,16 @@ the reported medians and paired statistics match the retained summaries.
 The output stayed outside the clone, and both the parent and manuscript
 submodule remained clean. No original runtime, model cache or GPU was used.
 
+Camera-ready alignment verification, 2026-12-31: updated `docs/paper` from
+`8cf95bd8` to the final ASPLOS '27 camera-ready commit `5df29694` (canonical URL
+`https://github.com/yunwei37/gpu-ext-paper`; none of the plot scripts or JSON
+inputs under `docs/paper/tex-revision/img/results-raw/revision/` changed between
+`8cf95bd8` and `5df29694`). Re-ran `python3 -B scripts/artifact/reanalyze.py --campaign all`
+(all 70 committed cells across `lm`, `xsched`, `storage`, `moe` match recorded
+medians; supplemental `xsched-route` reports 0/20 committed JSON cells as noted
+above) and `python3 -B scripts/artifact/reanalyze_adaptive.py` (`AUDIT PASSED`,
+25/25 cells, 150/150 requests).
+
 Use the estimator named in each report. A ratio of medians, median of paired
 ratios, geometric mean of paired ratios, and mean per-pair overhead are
 different quantities. Retain units, timing boundaries, cohort sizes and all
@@ -219,9 +236,12 @@ Source code, small input files, logs and results belong in Git; downloaded
 models, compiled libraries and regenerable disk-cache payloads do not. Cache
 removal does not remove the run's result; the workload must regenerate it.
 
-Most revision runs use RTX 5090, Linux 6.15.11, NVIDIA 575.57.08 and CUDA 12.9,
-but workload-specific runtime revisions and patches still matter. Follow each
-record's source revisions; stock 575 alone does not provide all gpubpf hooks.
+Most revision runs use RTX 5090, Linux 6.15.11, NVIDIA 575.57.08 and CUDA 12.9
+(using the `575.57.08` branches `test-sched` / `revision/gpu-storage-decision-575`
+of `eunomia-bpf/gpu_ext-kernel-modules`), while the pinned `kernel-module/nvidia-module`
+submodule (`c4fd5655`, branch `port/nvidia-610.43.02`) holds the CI-built 610.43.02
+transition-validator port referenced by [docs/revision-safety-design.md](docs/revision-safety-design.md).
+Follow each record's source revisions; stock 575 alone does not provide all gpubpf hooks.
 Resolve local model, bpftime, driver and workload-build locations anew. Never
 signal a historical PID or load a module solely because an old log names it.
 

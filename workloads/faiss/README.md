@@ -2,7 +2,7 @@
 
 Benchmarks FAISS IVF index build and search with UVM oversubscription on the SIFT dataset.
 
-- **Paper**: Figure 9 (RQ1), vector search with GPU memory oversubscription
+- **Paper**: ASPLOS '27 Figure 10 (`fig:faiss-perf`, RQ1; numbered Figure 9 in earlier draft), vector search with GPU memory oversubscription
 - **Index**: IVF4096,Flat
 - **Sizes**: SIFT20M (9.5 GB), SIFT50M (24 GB), SIFT100M (48 GB, oversubscribed on 32 GB GPU)
 
@@ -89,7 +89,7 @@ uv run python bench_gpu_1bn.py SIFT10M IVF4096,Flat -nprobe 1,4,16
 uv run python bench_gpu_1bn.py SIFT100M IVF4096,Flat -nprobe 1,4,16 -uvm
 ```
 
-### One-click experiment script (Paper Figure 9)
+### One-click experiment script (ASPLOS '27 Figure 10)
 
 ```bash
 bash run_exp4_vector_search.sh

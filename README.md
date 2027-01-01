@@ -1,38 +1,37 @@
-# gpu_ext: eBPF extension in GPU driver 
+# gpu_ext: Safe and Programmable OS-Level GPU Resource Management with eBPF
 
-Extending Linux GPU drivers with eBPF for programmable memory offloading and scheduling.
+Extending Linux GPU drivers and GPU devices with eBPF for safe, dynamic, and full-stack memory management, scheduling, and observability.
 
-For paper results, supplementary experiments, raw-data links and reproduction
-instructions, start with the [artifact guide](ARTIFACT.md).
+For ASPLOS '27 camera-ready paper-to-evidence links, supplementary experiments, raw-data paths, and CPU-only reproduction commands, start with the [artifact guide](ARTIFACT.md).
 
 ## Overview
 
-Modern GPU workloads (LLM inference, vector databases, DNN training) exhibit diverse memory access patterns and scheduling requirements. However, GPU drivers use fixed, one-size-fits-all policies that cannot adapt to workload-specific needs.
+Modern GPU workloads (LLM inference, vector databases, GNN training, multi-tenant serving) exhibit diverse memory access patterns and scheduling requirements. Fixed, one-size-fits-all GPU driver policies cannot adapt across workloads and deployments.
 
-**gpu_ext** enables customizable GPU resource management through eBPF struct_ops:
+**gpu_ext** provides a safe, dynamic, and full-stack OS interface for GPU resource management by decoupling policy triggers from asynchronous resource state transitions across the host driver and GPU device:
 
-- **Memory Management**: Pluggable eviction and prefetch policies at the driver level
-- **Scheduling**: Per-process timeslice and priority control for multi-tenant GPU sharing
-- **Observability**: Tracing tools for memory and scheduling events
+- **Memory Management**: Pluggable host/device eviction and prefetch policies through driver `struct_ops` hooks and validated state transitions
+- **Scheduling**: Per-process timeslice, priority, preemption, and device-side thread-block scheduling policies
+- **Observability**: Low-overhead warp-uniform device-side and cross-layer tracing tools for memory and scheduling events
 
-Inspired by Linux kernel's `sched_ext`, gpu_ext brings the same extensibility to GPU drivers.
+Inspired by Linux kernel's `sched_ext`, `gpu_ext` brings eBPF extensibility to GPU drivers and devices.
 
-Note: the device-side runtime path referenced by gpu_ext is based on [bpftime](https://github.com/eunomia-bpf/bpftime).
+Note: the device-side eBPF runtime and SIMT verifier path referenced by `gpu_ext` is based on [bpftime](https://github.com/eunomia-bpf/bpftime).
 
 ## Structure
 
 ```
 ├── extension/          # eBPF policies, userspace loaders, trace tools
 ├── kernel-module/      # Modified NVIDIA kernel modules with eBPF hooks
-│   └── nvidia-module/  #   NVIDIA Open GPU Kernel Modules v575.57.08
-├── workloads/          # Benchmark workloads (llama.cpp, vLLM, PyTorch, FAISS)
+│   └── nvidia-module/  #   NVIDIA Open GPU Kernel Modules (pinned at c4fd5655, 610.43.02 transition-validator port)
+├── workloads/          # Paper workloads (llama.cpp, vLLM, PyTorch, FAISS, 7 prior-policy ports, LMCache)
 ├── libbpf/             # libbpf submodule
 ├── bpftool/            # bpftool submodule
 ├── vmlinux/            # vmlinux BTF headers
-├── microbench/         # Microbenchmarks (compute/memory)
-├── scripts/            # Shared utilities
+├── microbench/         # Microbenchmarks (compute/memory/device)
+├── scripts/            # Shared utilities and CPU-only artifact reanalysis/figure scripts
 ├── tools/              # Helper tools
-└── docs/               # Documentation
+└── docs/               # Documentation, safety design guide, and ASPLOS '27 paper submodule (docs/paper/)
 ```
 
 **Policies in `extension/`**:
@@ -59,7 +58,7 @@ make install
 ```
 
 Additional requirements:
-- **Kernel module build**: Linux kernel headers (`linux-headers-$(uname -r)`), CUDA 12.8+
+- **Kernel module build**: Linux kernel headers (`linux-headers-$(uname -r)`), CUDA 12.8+ (most revision measurements used Linux 6.15.11 and CUDA 12.9)
 - **Workloads**: Python 3.12+ with [`uv`](https://docs.astral.sh/uv/) package manager
 - **Nix users**: `nix develop` provides a ready-to-use shell environment
 
@@ -80,7 +79,10 @@ Some optional extension binaries require extra host dependencies:
 
 ### 2. Build Kernel Module
 
-The modified NVIDIA kernel module (based on Open GPU Kernel Modules v575.57.08) adds BPF struct_ops hook points to `nvidia-uvm` for memory management and to `nvidia` for GPU scheduling.
+The modified NVIDIA kernel module submodule (`kernel-module/nvidia-module`, [`eunomia-bpf/gpu_ext-kernel-modules`](https://github.com/eunomia-bpf/gpu_ext-kernel-modules)) adds BPF `struct_ops` hook points to `nvidia-uvm` for memory management and to `nvidia` for GPU scheduling.
+
+- The pinned submodule commit (`c4fd5655`, branch `port/nvidia-610.43.02`, built in CI on Linux 6.15.11) carries the validated transition checks described in Appendix A and [docs/revision-safety-design.md](docs/revision-safety-design.md).
+- Most ASPLOS '27 revision GPU measurements ran on Linux 6.15.11 / CUDA 12.9 with the NVIDIA `575.57.08` branches (`test-sched`, `revision/gpu-storage-decision-575`) of `gpu_ext-kernel-modules`; see [ARTIFACT.md](ARTIFACT.md) for the exact revision recorded for each campaign.
 
 ```bash
 cd kernel-module/nvidia-module
@@ -144,18 +146,29 @@ sudo ./extension/eviction_lfu &
 sudo bpftool prog list | grep struct_ops
 ```
 
-## Workloads
+## Workloads and Paper Alignment (ASPLOS '27)
 
-Benchmark workloads for reproducing the paper experiments. See [`workloads/README.md`](workloads/README.md) for full setup and instructions.
+All ASPLOS '27 camera-ready figures, tables, raw-data paths, and CPU-only reanalysis scripts are indexed in [`ARTIFACT.md`](ARTIFACT.md). Workload build/run guides live in [`workloads/README.md`](workloads/README.md).
 
-| Workload | Paper | Description |
-|----------|-------|-------------|
-| llama.cpp | RQ1, Fig 6 | MoE expert offloading (GPT-OSS-120B, 59 GiB) |
-| vLLM | RQ1, Fig 7 | KV-cache offloading (Qwen3-30B-A3B-FP8) |
-| PyTorch | RQ1, Fig 8 | GNN training with UVM oversubscription (1M-15M nodes) |
-| FAISS | RQ1, Fig 9 | Vector search on SIFT 20M/50M/100M |
+| Workload / Evaluation | Paper (ASPLOS '27) | Description & Headline Result |
+|-----------------------|--------------------|-------------------------------|
+| Single-tenant microbenchmarks | RQ1, Fig. 6 (`fig:clc-policies`) | Strided vector-add prefetch (1.77× host-device) and GEMM block scheduling (−11% under moderate imbalance) |
+| `llama.cpp` | RQ1, Fig. 7 (`fig:llama-expert-offload`) | MoE expert offloading (GPT-OSS-120B, 59 GiB): 1.76× decode over `cudaMemAdvise`, 4.8× over `ncmoe=64` |
+| `vLLM` + LMCache disk | RQ1, Fig. 8 (`fig:vllm-kv-offload`), §6.2 | KV-cache offloading (Qwen3-30B-A3B-FP8): 1.7–2× TTFT improvement and 27.3% mean TPOT reduction vs. vLLM CPU offload; LMCache disk write-budget scheduling cuts read p99 by 61.9% vs. FIFO |
+| `PyTorch` GNN | RQ1, Fig. 9 (`fig:gnn-epoch`) | GCN training with UVM oversubscription (1M–15M nodes): 2.65× transparent speedup, 1.44× additional with user prefetch |
+| `FAISS` | RQ1, Fig. 10 (`fig:faiss-perf`) | Vector search on SIFT 20M/50M/100M: 21–40% build reduction, 10–16% search latency reduction |
+| Multi-tenant scheduling & memory | RQ1, Fig. 11–12 (`fig:all-kernels-priority`, `fig:two-tenant`) | Compute LC p99 −96%; memory+sched −1.2% to −12.0% over sched alone; two-tenant co-location LC TPOT −40–45%, TTFT −14–20%, BE GNN +28% |
+| Seven prior-system policy ports | RQ1, Table 2, Fig. 14 (`fig:matched-ports`) | Matched-policy ports of MoE-Infinity, Expert Buffering, FineMoE, Hummingbird, POD-Attention, XSched, and GPREEMPT (main metrics within <2% of native) |
+| Mechanism & observability cost | RQ2, Fig. 13 & Fig. 15 (`fig:microbench`, `fig:obs-overhead`) | <0.2% empty-hook host overhead; 3–14% (P40) and 0.22–5.57% (RTX 5090) device observability overhead vs. NVBit; 60–80% device overhead reduction vs. eGPU |
+| Safety & transition validation | Table 1 (`tab:safety-rules`), Appendix A Table 3 (`tab:appendix-simt-pairs`) | Transition validation and PREVAIL + SIMT verifier details ([docs/revision-safety-design.md](docs/revision-safety-design.md)) |
 
-Quick start:
+CPU-only verification (no GPU required):
+```bash
+python3 -B scripts/artifact/reanalyze.py --campaign all
+python3 -B scripts/artifact/reanalyze_adaptive.py
+```
+
+Quick start for a GPU workload:
 ```bash
 cd workloads/llama.cpp
 uv sync
@@ -164,31 +177,46 @@ uv run python configs/bench.py --uvm -o results/uvm_baseline.json
 
 ## Paper
 
-> **gpu_ext: Extensible OS Policies for GPUs via eBPF**
-> Yusheng Zheng, Tong Yu, Yiwei Yang, Minghui Jiang, Xiangyu Gao, Jianchang Su, Yanpeng Hu, Wenan Mao, Wei Zhang, Dan Williams, Andi Quinn
-> [arXiv:2512.12615](https://arxiv.org/abs/2512.12615)
+> **Safe and Programmable OS-Level GPU Resource Management with eBPF**
+> Yusheng Zheng\*, Tong Yu\* (\*equal contribution), Yiwei Yang, Minghui Jiang, Xiangyu Gao, Jianchang Su, Wenan Mao, Wei Zhang, Dan Williams, and Andi Quinn
+> *Proceedings of the 32nd ACM International Conference on Architectural Support for Programming Languages and Operating Systems, Volume 1 (ASPLOS '27)*, April 11–15, 2027, Heraklion, Greece
+> DOI: [10.1145/3845814.3850045](https://doi.org/10.1145/3845814.3850045) · Preprint: [arXiv:2512.12615](https://arxiv.org/abs/2512.12615) · Camera-ready source: `docs/paper/` ([`yunwei37/gpu-ext-paper`](https://github.com/yunwei37/gpu-ext-paper))
 
-Documentation sync note: when paper-facing claims, policies, or benchmark configurations change, update this file, `docs/gpu-ext/paper/README.md`, and `workloads/README.md` together.
+```bibtex
+@inproceedings{zheng2027gpuext,
+  title     = {Safe and Programmable OS-Level GPU Resource Management with eBPF},
+  author    = {Zheng, Yusheng and Yu, Tong and Yang, Yiwei and Jiang, Minghui and Gao, Xiangyu and Su, Jianchang and Mao, Wenan and Zhang, Wei and Williams, Dan and Quinn, Andi},
+  booktitle = {Proceedings of the 32nd ACM International Conference on Architectural Support for Programming Languages and Operating Systems, Volume 1 (ASPLOS '27)},
+  year      = {2027},
+  month     = apr,
+  location  = {Heraklion, Greece},
+  publisher = {Association for Computing Machinery},
+  isbn      = {979-8-4007-3012-2/2027/04},
+  doi       = {10.1145/3845814.3850045}
+}
+```
 
-## Roadmap
+Documentation sync note: when paper-facing claims, policies, or benchmark configurations change, update this file, [ARTIFACT.md](ARTIFACT.md), [docs/README.md](docs/README.md), and [workloads/README.md](workloads/README.md) together.
 
-### Kernel Driver Extensible Framework
+## Status & Roadmap
 
-- [x] **Cross-VA-block proactive prefetch**: eBPF workqueue-based prefetch that breaks the 2MB per-fault-page limit. ~20% improvement on microbenchmarks. Pending end-to-end testing on real workloads.
-- [x] **GPU kernel submission-level scheduling**: `bpf_nv_gpu_preempt_tsg` kfunc for cross-process GPU TSG preemption. Two trigger paths verified: bpf_wq from struct_ops hooks, and sleepable uprobe on `cuLaunchKernel` (avg 312us, no bpf_wq needed). (see `docs/gpu_preempt_kfunc_plan.md`)
-- [x] **CPU-GPU coordinated scheduling**: Combined sched_ext + GPU memory/scheduling policies (FPRS). ~5% improvement on multi-tenant serving. (see `docs/xcoord_plan.md`)
-- [ ] **Better coordinated scheduling policy**: Exploring AI-driven policy search for improved CPU-GPU coordination.
+### Completed (ASPLOS '27)
 
-### Policy and Evaluation
+- [x] **Cross-VA-block proactive prefetch & eviction**: eBPF `struct_ops` and workqueue-based asynchronous prefetch/eviction evaluated end-to-end across llama.cpp, vLLM, PyTorch GNN, FAISS, and MoE/KV-cache ports.
+- [x] **GPU kernel submission-level scheduling**: `bpf_nv_gpu_preempt_tsg` kfunc and TSG timeslice/priority control (`gpreempt`, `xsched`, multi-tenant LC+BE).
+- [x] **Transition validation & SIMT verification**: Resource-specific transition validators in `kernel-module/nvidia-module` (`c4fd5655`) and PREVAIL + uniformity SIMT checks ([docs/revision-safety-design.md](docs/revision-safety-design.md)).
+- [x] **Matched-policy reimplementations of seven prior systems**: MoE-Infinity, Expert Buffering, FineMoE, Hummingbird, POD-Attention, XSched, and GPREEMPT, plus LMCache local-disk scheduling.
+- [x] **CPU-GPU coordinated scheduling prototype**: Combined `sched_ext` + GPU memory/scheduling policies (FPRS / xCoord, see `docs/experiment/plans/xcoord.md`).
 
-- [x] **Combined host-side policies**: Multiple compositions implemented and benchmarked (always_max + cycle_moe, always_max + xCoord, FPRS coord v2).
-- [ ] **More complex combined policies**: Explore richer compositions (prefetch + eviction + scheduling + CPU coordination) once framework capabilities are expanded.
-- [ ] **Dynamism**: Fast policy injection and fast runtime via compiler techniques, enabling both rapid development iteration and low-overhead execution.
-- [ ] **Paper improvements**: Strengthen evaluation methodology, add new workloads, and refine the writing.
+### Ongoing & Future Work
+
+- [ ] **Broader portable CPU reanalysis**: Expand `scripts/artifact/` beyond the currently automated campaigns and figures (see [ARTIFACT.md#open-items](ARTIFACT.md#open-items)).
+- [ ] **Strict verifier-enabled device-policy runtime**: Complete end-to-end strict-mode SIMT enforcement on the deployed device performance build.
+- [ ] **Multi-vendor portability**: Adapt host hooks toward Linux HMM/DRM scheduling and vendor-neutral GPU IRs.
 
 ## Related
 
-- [bpftime](https://github.com/eunomia-bpf/bpftime) - GPU device-side eBPF support
+- [bpftime](https://github.com/eunomia-bpf/bpftime) - GPU device-side eBPF runtime and SIMT verifier
 
 ## License
 

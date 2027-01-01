@@ -6,7 +6,7 @@ This directory index describes where documents live, not completion status.
 The manuscript submodule is kept separate from artifact maintenance.
 
 - [artifact/](artifact/README.md) — reproduction navigation, CPU commands and runtime dependencies
-- `paper/` — paper source (submodule → gbpf-paper)
+- `paper/` — ASPLOS '27 camera-ready paper source (submodule → [`yunwei37/gpu-ext-paper`](https://github.com/yunwei37/gpu-ext-paper), pinned at `5df29694`)
 - `paper-material/` — reference papers (MSched, XRP, etc.)
 - `resubmission-v2/` — SOSP resubmission drafts and analysis
 - `eval/` — evaluation reports and agent case study

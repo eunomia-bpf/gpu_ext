@@ -3,7 +3,7 @@
 Benchmarks llama.cpp with GPT-OSS-120B MoE model (~59 GiB) on a 32GB GPU, comparing
 framework CPU offloading vs UVM with gpu_ext eBPF policies.
 
-- **Paper**: Figure 6 (RQ1), MoE expert offloading
+- **Paper**: ASPLOS '27 Figure 7 (`fig:llama-expert-offload`, RQ1; numbered Figure 6 in earlier draft), MoE expert offloading
 - **Model**: GPT-OSS-120B MXFP4 MoE (116.83B params, 59.02 GiB)
 - **GPU**: RTX 5090 (32 GB VRAM) — model is ~1.8x GPU memory
 

@@ -94,9 +94,11 @@ python scripts/run_trials.py --trials 10 \
 Before running any experiment with gpu_ext, you need the modified kernel module and eBPF policies loaded:
 
 ```bash
-# 1. Build and load the modified nvidia-uvm kernel module
-cd /path/to/gpu_ext/kernel-module
-make && sudo make install
+# 1. Build and load the modified NVIDIA kernel modules (insmod only — NEVER run make modules_install)
+cd /path/to/gpu_ext/kernel-module/nvidia-module
+make modules -j$(nproc)
+# Then unload stock modules and insmod nvidia.ko, nvidia-modeset.ko, nvidia-drm.ko, nvidia-uvm.ko
+# (see root README.md §3 and docs/driver_docs/MODULE_LOAD_UNLOAD_GUIDE.md)
 
 # 2. Build the eBPF extension policies
 cd /path/to/gpu_ext/extension
@@ -118,7 +120,7 @@ sudo bpftool struct_ops unregister id <ID>
 
 ---
 
-## Experiment 1: llama.cpp — Expert Offloading (RQ1, Figure 5)
+## Experiment 1: llama.cpp — Expert Offloading (RQ1, ASPLOS '27 Figure 7)
 
 **Paper claim**: gpu_ext achieves 4.8x decode speedup over framework offloading on GPT-OSS-120B MoE.
 
@@ -200,9 +202,9 @@ cd workloads/llama.cpp/uvm && python visbasic.py   # produces llama_uvm_combined
 
 ---
 
-## Experiment 2: vLLM — KV-cache Offloading (RQ1, Figure 6)
+## Experiment 2: vLLM — KV-cache Offloading (RQ1, ASPLOS '27 Figure 8)
 
-**Paper claim**: gpu_ext improves TTFT by 1.7-2x and decoding throughput by 1.3x over vLLM CPU-offload.
+**Paper claim (ASPLOS '27 §6.2)**: `gpu_ext` improves mean and p99 TTFT by 1.7–2× and reduces mean time per output token (TPOT) by 27.3% (1.38× per-request decode rate; aggregate throughput is 376.53 vs. 391.14 tok/s, see Issue #3) relative to vLLM's CPU offload (`--cpu-offload-gb 8`). For LMCache local-disk write-budget scheduling (`workloads/lmcache-disk/`), see [`ARTIFACT.md`](../ARTIFACT.md).
 
 ### Setup
 
@@ -272,7 +274,7 @@ cd uvm/first-iter && python generate_figures.py
 
 ---
 
-## Experiment 3: PyTorch GNN — Graph Neural Network Training (RQ1, Figure 7)
+## Experiment 3: PyTorch GNN — Graph Neural Network Training (RQ1, ASPLOS '27 Figure 9)
 
 **Paper claim**: gpu_ext achieves 2.65x speedup without user prefetch, 1.44x additional with user prefetch at 15M nodes.
 
@@ -351,7 +353,7 @@ python visualize_all.py
 
 ---
 
-## Experiment 4: Faiss — Vector Search (RQ1, Figure 8)
+## Experiment 4: Faiss — Vector Search (RQ1, ASPLOS '27 Figure 10)
 
 **Paper claim**: gpu_ext reduces build time by 21-29% and query latency by 10-16%.
 
@@ -428,7 +430,7 @@ cd results && python vis_faiss.py
 
 ---
 
-## Experiment 5: Multi-Tenant — Two-Tenant Co-location (RQ2, Figure 11)
+## Experiment 5: Multi-Tenant — Two-Tenant Co-location (RQ1, ASPLOS '27 Figure 12)
 
 **Paper claim**: gpu_ext achieves mutual improvement: LC TPOT reduced by 40-45%, BE training improved by 28%.
 
@@ -512,20 +514,20 @@ python plot_colocated_results.py
 
 ---
 
-## Experiment 6: Multi-Tenant Microbenchmarks (RQ2, Figures 9-10)
+## Experiment 6: Multi-Tenant Microbenchmarks (RQ1, ASPLOS '27 §6.2.3 & Figure 11)
 
 These experiments use CUDA microbenchmarks from `microbench/` directory.
 
-### Compute-bound Timeslice Scheduler (Figure 9)
-Uses gpu_ext's BPF struct_ops scheduling policies with LC+BE processes.
+### Compute-bound Timeslice Scheduler (§6.2.3, LC + BE)
+Uses gpu_ext's BPF struct_ops scheduling policies with LC+BE processes (reduces LC p99 launch latency by 96%: 1188 µs → 53 µs).
 
-### Memory-bound Priority Differentiation (Figure 10)
+### Memory-bound Priority Differentiation (ASPLOS '27 Figure 11)
 Uses HotSpot, GEMM (PolyBench), and K-Means (UVMBench) kernels.
 Scripts and data are in `microbench/memory/`.
 
 ---
 
-## Experiment 7: Mechanism Overhead (RQ3, Figures 12, Tables 2-3)
+## Experiment 7: Mechanism & Observability Overhead (RQ2, ASPLOS '27 Figures 13 & 15)
 
 ### Host Runtime Overhead
 Uses GEMM and HotSpot with hooks enabled but no policy attached.
@@ -535,7 +537,7 @@ Expected overhead: <0.2%.
 Uses llama.cpp prefill with Llama 1B on P40 GPU.
 Tools: `kernelretsnoop`, `threadhist`, `launchlate` from `extension/` directory.
 
-### Device-side Microbenchmarks (Figure 12)
+### Device-side Microbenchmarks (ASPLOS '27 Figure 13)
 Vector-add from cuda-samples, comparing eGPU-style vs gpu_ext SIMT-aware execution.
 Scripts in `microbench/memory/`.
 
@@ -557,47 +559,48 @@ Scripts use relative paths by default. Override via environment variables when n
 
 All experiments must strictly follow the paper configurations. Each experiment has a **one-click run script** that saves full logs and outputs results.
 
-### Software Versions (Paper §6.1)
+### Software Versions (ASPLOS '27 Paper §6.1 & Revision Runs)
 
-| Software | Version | Notes |
-|----------|---------|-------|
-| PyTorch | 2.10.0+cu128 | with custom UVM/GPU allocator |
-| vLLM | 0.11.0rc2 | UVM fork submodule (`workloads/vllm/vllm/`) |
-| llama.cpp | build 7101 (commit 65b578b1) | eunomia-bpf/llama.cpp fork |
-| Faiss | 1.13.0 | eunomia-bpf/faiss fork |
-| CUDA | 12.8 | Driver 570.133.20 |
+| Software | Paper §6.1 / Revision Stack | Notes |
+|----------|-----------------------------|-------|
+| PyTorch | 2.9.0 (paper §6.1; local env 2.10.0+cu128) | with custom UVM/GPU allocator |
+| vLLM | 0.11.0 (`0.11.0rc2` UVM fork) | UVM fork submodule (`workloads/vllm/vllm/`) |
+| llama.cpp | build 7101 (commit `65b578b1`) | `eunomia-bpf/llama.cpp` fork |
+| Faiss | 1.13.0 | `eunomia-bpf/faiss` fork |
+| Linux / CUDA / Driver | Linux 6.15.11, CUDA 12.9, NVIDIA 575.57.08 (revision runs) | Pinned `kernel-module/nvidia-module` (`c4fd5655`) is the 610.43.02 transition-validator port; earlier initial runs used CUDA 12.8 / Driver 570.133.20 |
 
 All tests: **10 trials, geometric mean** unless otherwise specified.
 
 ### Experiment → Figure/Table Mapping
 
-| # | Experiment | Paper | Model/Dataset | Atomic Script | Needs Modified KM? |
-|---|-----------|-------|---------------|---------------|-------------------|
-| 1 | llama.cpp Expert Offloading | RQ1, Fig 6 | GPT-OSS-120B (59 GiB) | `llama.cpp/configs/bench.py` | Configs 4-5 only |
-| 2 | vLLM KV-cache Offloading | RQ1, Fig 7 | Qwen3-30B-A3B-FP8 (~30GB) | `vllm/configs/serve_bench.py` | Config 3 only |
-| 3 | PyTorch GNN Training | RQ1, Fig 8 | Random graphs 1M-15M nodes | `pytorch/configs/gnn.py` | Configs 4-5 only |
-| 4 | FAISS Vector Search | RQ1, Fig 9 | SIFT 20M/50M/100M | `faiss/configs/search.py` | Config 2 only |
-| 5 | Two-Tenant Co-location | RQ2, Fig 12 | llama.cpp 20B + GNN 8M | `llama.cpp/run_exp5_two_tenant.sh` | gpu_ext config only |
-| 6 | Compute-bound Scheduler | RQ2, Fig 10 | 2LC+4BE processes | (microbench) | Yes |
-| 7 | Memory-bound Priority | RQ2, Fig 11 | HotSpot/GEMM/K-Means | (microbench) | Yes |
-| 8 | Mechanism Overhead | RQ3, Fig 13 | vector-add, GEMM, HotSpot | (microbench) | Yes |
+| # | Experiment | Paper (ASPLOS '27) | Model/Dataset | Entrypoint / Dir | Needs Modified KM? |
+|---|-----------|--------------------|---------------|------------------|-------------------|
+| 1 | llama.cpp Expert Offloading | RQ1, Fig. 7 | GPT-OSS-120B (59 GiB) | `llama.cpp/configs/bench.py` | Configs 4-5 only |
+| 2 | vLLM KV-cache Offloading | RQ1, Fig. 8 | Qwen3-30B-A3B-FP8 (~30GB) | `vllm/configs/serve_bench.py` | Config 3 only |
+| 3 | PyTorch GNN Training | RQ1, Fig. 9 | Random graphs 1M-15M nodes | `pytorch/configs/gnn.py` | Configs 4-5 only |
+| 4 | FAISS Vector Search | RQ1, Fig. 10 | SIFT 20M/50M/100M | `faiss/configs/search.py` | Config 2 only |
+| 5 | Two-Tenant Co-location | RQ1, Fig. 12 | llama.cpp 20B + GNN 8M | `llama.cpp/run_exp5_two_tenant.sh` | gpu_ext config only |
+| 6 | Compute-bound Scheduler | RQ1, §6.2.3 | 2LC+4BE processes | `microbench/` | Yes |
+| 7 | Memory-bound Priority | RQ1, Fig. 11 | HotSpot/GEMM/K-Means | `microbench/memory/` | Yes |
+| 8 | Seven Prior-System Ports + LMCache Disk | RQ1, Table 2 & Fig. 14, §6.2 | MoE-Infinity, Expert Buffering, FineMoE, Hummingbird, POD-Attention, XSched, GPREEMPT, LMCache | `workloads/{moe-infinity,expert-buffering-policy,finemoe,hummingbird,pod-attention,xsched,gpreempt,lmcache-disk}/` | Policy-dependent (see [`ARTIFACT.md`](../ARTIFACT.md)) |
+| 9 | Mechanism & Observability Overhead | RQ2, Fig. 13 & Fig. 15 | vector-add, GEMM, HotSpot, Llama-1B / TinyLlama-1.1B | `microbench/`, `workloads/llama.cpp/observability_overhead/` | Yes |
 
 ### Configurations Per Experiment
 
-**Exp 1: llama.cpp (Fig 6) — 5 configs:**
+**Exp 1: llama.cpp (ASPLOS '27 Fig. 7) — 5 configs:**
 1. `ncmoe=64` — Framework CPU offload (64 experts on CPU)
 2. `ncmoe=32` — Framework CPU offload (32 experts on CPU)
 3. `UVM baseline` — Default CUDA Unified Memory, no policy
 4. `UVM + user hints` — cudaMemAdvise hints (needs modified KM)
 5. `UVM + gpu_ext eBPF` — Stride prefetch + LFU eviction (needs modified KM)
 
-**Exp 2: vLLM (Fig 7) — 4 configs:**
+**Exp 2: vLLM (ASPLOS '27 Fig. 8) — 4 configs:**
 1. `cpu_offload` — `vllm serve --cpu-offload-gb 8`
 2. `uvm_baseline` — `VLLM_USE_UVM=1 vllm serve`
 3. `uvm_ebpf` — UVM + gpu_ext sequential prefetch (needs modified KM)
 4. `lmcache` — LMCache KV-cache offloading
 
-**Exp 3: PyTorch GNN (Fig 8) — 5 configs × 8 node counts:**
+**Exp 3: PyTorch GNN (ASPLOS '27 Fig. 9) — 5 configs × 8 node counts:**
 - Node counts: 1M, 3M, 5M, 7M, 8M, 10M, 12M, 15M
 1. `native GPU` — Default allocator, no UVM (1M-7M only, OOMs beyond)
 2. `UVM baseline` — cudaMallocManaged, default driver (5M-15M)
@@ -605,13 +608,13 @@ All tests: **10 trials, geometric mean** unless otherwise specified.
 4. `UVM + gpu_ext eBPF` — Sequential eBPF prefetch (needs modified KM)
 5. `UVM + user prefetch + gpu_ext` — Combined (needs modified KM)
 
-**Exp 4: FAISS (Fig 9) — 2 configs × 3 dataset sizes:**
+**Exp 4: FAISS (ASPLOS '27 Fig. 10) — 2 configs × 3 dataset sizes:**
 - Datasets: SIFT20M (9.5GB), SIFT50M (24GB), SIFT100M (48GB)
 - Index: IVF4096,Flat, nprobe=1,4,16
 1. `UVM baseline` — Default UVM
 2. `UVM + gpu_ext eBPF` — Adaptive prefetch (needs modified KM)
 
-**Exp 5: Two-Tenant (Fig 12) — 2 configs:**
+**Exp 5: Two-Tenant (ASPLOS '27 Fig. 12) — 2 configs:**
 - T1 (LC): llama.cpp server (gpt-oss-20b, UVM, ctx=65536), 100 ShareGPT @ 0.2 RPS
 - T2 (BE): GNN training (8M nodes, UVM, 25 epochs)
 1. `default UVM` — Both compete under driver FIFO/LRU

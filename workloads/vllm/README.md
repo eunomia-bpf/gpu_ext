@@ -1,6 +1,6 @@
 # vLLM KV-cache Offloading Benchmark (Experiment 2)
 
-Benchmarks vLLM with different KV-cache memory strategies to evaluate gpu_ext's UVM optimization for LLM serving.
+Benchmarks vLLM with different KV-cache memory strategies to evaluate gpu_ext's UVM optimization for LLM serving (ASPLOS '27 Figure 8, `fig:vllm-kv-offload`, RQ1: 1.7–2× mean/p99 TTFT improvement and 27.3% mean TPOT reduction vs. vLLM CPU offload; see [`ARTIFACT.md`](../../ARTIFACT.md) and Issue #3 for the TPOT vs. aggregate throughput distinction).
 
 ## Prerequisites
 
